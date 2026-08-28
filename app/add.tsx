@@ -16,7 +16,7 @@ import { CarrierPicker } from '../src/components/CarrierPicker';
 import { GlassButton } from '../src/components/GlassButton';
 import { GlassCard } from '../src/components/GlassCard';
 import { getCarrierById, isApiCarrier } from '../src/config/carriers';
-import { insertShipment, updateTrackingResult } from '../src/db/shipmentsRepository';
+import { insertShipment, setShipmentError, updateTrackingResult } from '../src/db/shipmentsRepository';
 import { requestNotificationPermission } from '../src/notifications/notificationService';
 import { colors, spacing, typography } from '../src/theme/theme';
 
@@ -55,7 +55,11 @@ export default function AddShipmentScreen() {
               events: result.events,
             }),
           )
-          .catch((error) => console.warn('Primo recupero tracking fallito:', error));
+          .catch((error) => {
+            console.warn('Primo recupero tracking fallito:', error);
+            const message = error instanceof Error ? error.message : 'Errore sconosciuto durante l\'aggiornamento.';
+            setShipmentError(shipment.id, message).catch(() => {});
+          });
       }
     } catch (error) {
       console.warn('Salvataggio spedizione fallito:', error);

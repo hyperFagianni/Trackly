@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { CarrierLogo } from '../../src/components/CarrierLogo';
 import { EventTimeline } from '../../src/components/EventTimeline';
 import { GlassButton } from '../../src/components/GlassButton';
@@ -61,7 +61,7 @@ export default function ShipmentDetailScreen() {
   };
 
   const handleOpenExternalTracking = async () => {
-    if (!shipment || !carrier || isApiCarrier(carrier)) return;
+    if (!shipment || !carrier) return;
     await Linking.openURL(carrier.buildTrackingUrl(shipment.trackingNumber));
   };
 
@@ -115,6 +115,26 @@ export default function ShipmentDetailScreen() {
 
         {live ? (
           <>
+            <Pressable onPress={handleOpenExternalTracking}>
+              <GlassCard contentStyle={styles.row}>
+                <View style={styles.rowInfo}>
+                  <Text style={styles.rowTitle}>Apri sul sito di {carrier?.name ?? 'corriere'}</Text>
+                  <Text style={styles.rowSubtitle}>Verifica lo stato direttamente sul sito ufficiale</Text>
+                </View>
+                <Ionicons name="open-outline" size={20} color={colors.textSecondary} />
+              </GlassCard>
+            </Pressable>
+
+            {shipment.lastError && (
+              <GlassCard contentStyle={styles.errorCard}>
+                <Ionicons name="warning-outline" size={20} color={colors.danger} />
+                <View style={styles.errorInfo}>
+                  <Text style={styles.errorTitle}>Ultimo aggiornamento non riuscito</Text>
+                  <Text style={styles.errorBody}>{shipment.lastError}</Text>
+                </View>
+              </GlassCard>
+            )}
+
             <GlassCard contentStyle={styles.row}>
               <View style={styles.rowInfo}>
                 <Text style={styles.rowTitle}>Notifiche</Text>
@@ -188,6 +208,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.lg,
     justifyContent: 'space-between',
+  },
+  errorCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  errorInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  errorTitle: {
+    ...typography.headline,
+    color: colors.danger,
+  },
+  errorBody: {
+    ...typography.caption,
+    color: colors.textSecondary,
   },
   rowInfo: {
     flex: 1,

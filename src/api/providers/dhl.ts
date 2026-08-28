@@ -1,4 +1,5 @@
 import type { ShipmentStatus, TrackingEvent } from '../../types/shipment';
+import { describeErrorBody } from '../httpError';
 import type { ParsedTrackResult } from '../types';
 
 /**
@@ -39,7 +40,7 @@ export async function fetchDhlTrackingRaw(
     headers: { 'DHL-API-Key': credentials.apiKey },
   });
   if (!response.ok) {
-    throw new Error(`Richiesta tracking DHL fallita (${response.status})`);
+    throw new Error(`Richiesta tracking DHL fallita (${response.status}): ${await describeErrorBody(response)}`);
   }
   return (await response.json()) as RawDhlTrackResponse;
 }

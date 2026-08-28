@@ -29,6 +29,8 @@ export interface Shipment {
   lastEventAt: number | null;
   /** epoch milliseconds of the last time we successfully queried the tracking API */
   lastCheckedAt: number | null;
+  /** message from the most recent failed sync attempt, if any; cleared on the next successful sync */
+  lastError: string | null;
   events: TrackingEvent[];
 }
 

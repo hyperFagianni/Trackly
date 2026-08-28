@@ -127,7 +127,17 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
                   {carrierName} · {shipment.trackingNumber}
                 </Text>
                 {live ? (
-                  <StatusBadge status={shipment.status} />
+                  <View style={styles.statusRow}>
+                    <StatusBadge status={shipment.status} />
+                    {shipment.lastError && (
+                      <View style={styles.errorBadge}>
+                        <Ionicons name="warning" size={11} color={colors.danger} />
+                        <Text style={styles.errorBadgeText} numberOfLines={1}>
+                          Aggiornamento non riuscito
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 ) : (
                   <View style={styles.externalBadge}>
                     <Ionicons name="open-outline" size={11} color={colors.textSecondary} />
@@ -216,6 +226,22 @@ const styles = StyleSheet.create({
   externalBadgeText: {
     ...typography.small,
     color: colors.textSecondary,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    flexShrink: 1,
+  },
+  errorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flexShrink: 1,
+  },
+  errorBadgeText: {
+    ...typography.small,
+    color: colors.danger,
   },
   meta: {
     alignItems: 'flex-end',

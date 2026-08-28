@@ -18,12 +18,22 @@ CREATE TABLE IF NOT EXISTS shipments (
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
+/** Lightweight migration for columns added after the initial CREATE TABLE — ALTER TABLE ADD COLUMN errors if the column already exists, which we just ignore. */
+async function ensureColumn(db: SQLite.SQLiteDatabase, column: string, definition: string): Promise<void> {
+  try {
+    await db.execAsync(`ALTER TABLE shipments ADD COLUMN ${column} ${definition}`);
+  } catch {
+    // column already exists
+  }
+}
+
 export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
   if (!dbPromise) {
     dbPromise = (async () => {
       const db = await SQLite.openDatabaseAsync('trackly.db');
       await db.execAsync('PRAGMA journal_mode = WAL;');
       await db.execAsync(SCHEMA);
+      await ensureColumn(db, 'last_error', 'TEXT');
       return db;
     })();
   }

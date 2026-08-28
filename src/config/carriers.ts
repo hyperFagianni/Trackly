@@ -29,6 +29,24 @@ interface CarrierCommon {
   id: string;
   name: string;
   logo: ImageSourcePropType;
+  /**
+   * Builds the URL to open for a given tracking number, on that carrier's own
+   * public tracking page — used both as the primary tracking UI for
+   * `external` carriers and as a "check on the carrier's site" fallback
+   * button for `api` carriers (handy when the API isn't configured, is
+   * rate-limited, or just doesn't have data yet). For most carriers this
+   * deep-links straight to the result (verified 2026-08-17 — either by a
+   * direct test, e.g. Poste Italiane, or by inspecting the carrier's own page
+   * for a query param its search form actually reads on load). A few
+   * carriers don't support this at all (see `deepLinkSupported`): their
+   * search only works via an in-page form POST, so this just returns the
+   * plain search page and the app relies on copy-to-clipboard instead.
+   */
+  buildTrackingUrl: (trackingNumber: string) => string;
+  /** False when buildTrackingUrl can only return the plain search page (no working prefill) — see per-carrier comments below. */
+  deepLinkSupported: boolean;
+  /** Short note shown in the UI explaining why there's no live tracking, when it's not simply "no free API". Only meaningful for `external` carriers. */
+  note?: string;
 }
 
 export interface ApiCarrier extends CarrierCommon {
@@ -38,20 +56,6 @@ export interface ApiCarrier extends CarrierCommon {
 
 export interface ExternalCarrier extends CarrierCommon {
   trackingMode: 'external';
-  /**
-   * Builds the URL to open for a given tracking number. For most carriers
-   * this deep-links straight to the result (verified 2026-08-17 — either by
-   * a direct test, e.g. Poste Italiane, or by inspecting the carrier's own
-   * page for a query param its search form actually reads on load). A few
-   * carriers don't support this at all (see `deepLinkSupported`): their
-   * search only works via an in-page form POST, so this just returns the
-   * plain search page and the app relies on copy-to-clipboard instead.
-   */
-  buildTrackingUrl: (trackingNumber: string) => string;
-  /** False when buildTrackingUrl can only return the plain search page (no working prefill) — see per-carrier comments below. */
-  deepLinkSupported: boolean;
-  /** Short note shown in the UI explaining why there's no live tracking, when it's not simply "no free API". */
-  note?: string;
 }
 
 export type Carrier = ApiCarrier | ExternalCarrier;
@@ -62,6 +66,9 @@ export const CARRIERS: Carrier[] = [
     name: 'UPS',
     trackingMode: 'api',
     apiProvider: 'ups',
+    // "tracknum" confirmed as UPS's current public tracking-page parameter.
+    buildTrackingUrl: (n) => `https://www.ups.com/track?loc=en_US&tracknum=${encodeURIComponent(n)}&requester=ST/trackdetails`,
+    deepLinkSupported: true,
     logo: require('../../assets/carriers/ups.png'),
   },
   {
@@ -69,6 +76,9 @@ export const CARRIERS: Carrier[] = [
     name: 'FedEx',
     trackingMode: 'api',
     apiProvider: 'fedex',
+    // Same "trknbr" pattern already confirmed and used below for TNT (FedEx's network).
+    buildTrackingUrl: (n) => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
+    deepLinkSupported: true,
     logo: require('../../assets/carriers/fedex.png'),
   },
   {
@@ -76,6 +86,12 @@ export const CARRIERS: Carrier[] = [
     name: 'DHL',
     trackingMode: 'api',
     apiProvider: 'dhl',
+    // "tracking-id" is DHL's general public tracking-page parameter (also
+    // used on their eCommerce tracking sub-page); the it-it "tracciabilita"
+    // page confirmed to exist, but this exact param wasn't independently
+    // browser-verified on it — unlike the entries above.
+    buildTrackingUrl: (n) => `https://www.dhl.com/it-it/home/tracciabilita.html?tracking-id=${encodeURIComponent(n)}&submit=1`,
+    deepLinkSupported: true,
     logo: require('../../assets/carriers/dhl.png'),
   },
   {

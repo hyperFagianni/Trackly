@@ -13,6 +13,7 @@ interface ShipmentRow {
   status_description: string | null;
   last_event_at: number | null;
   last_checked_at: number | null;
+  last_error: string | null;
   events_json: string;
 }
 
@@ -34,6 +35,7 @@ function rowToShipment(row: ShipmentRow): Shipment {
     statusDescription: row.status_description,
     lastEventAt: row.last_event_at,
     lastCheckedAt: row.last_checked_at,
+    lastError: row.last_error,
     events,
   };
 }
@@ -63,12 +65,13 @@ export async function insertShipment(input: NewShipmentInput): Promise<Shipment>
     statusDescription: null,
     lastEventAt: null,
     lastCheckedAt: null,
+    lastError: null,
     events: [],
   };
   await db.runAsync(
     `INSERT INTO shipments
-      (id, tracking_number, carrier_id, label, created_at, notifications_enabled, status, status_description, last_event_at, last_checked_at, events_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, tracking_number, carrier_id, label, created_at, notifications_enabled, status, status_description, last_event_at, last_checked_at, last_error, events_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     shipment.id,
     shipment.trackingNumber,
     shipment.carrierId,
@@ -79,6 +82,7 @@ export async function insertShipment(input: NewShipmentInput): Promise<Shipment>
     shipment.statusDescription,
     shipment.lastEventAt,
     shipment.lastCheckedAt,
+    shipment.lastError,
     JSON.stringify(shipment.events),
   );
   return shipment;
@@ -106,7 +110,7 @@ export async function updateTrackingResult(
   const db = await getDatabase();
   await db.runAsync(
     `UPDATE shipments
-     SET status = ?, status_description = ?, last_event_at = ?, last_checked_at = ?, events_json = ?
+     SET status = ?, status_description = ?, last_event_at = ?, last_checked_at = ?, last_error = NULL, events_json = ?
      WHERE id = ?`,
     result.status,
     result.statusDescription,
@@ -115,4 +119,10 @@ export async function updateTrackingResult(
     JSON.stringify(result.events),
     id,
   );
+}
+
+/** Records why the most recent sync attempt for this shipment failed, so the UI can explain the missing data instead of showing a silent "In attesa di dati". */
+export async function setShipmentError(id: string, message: string): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE shipments SET last_error = ? WHERE id = ?', message, id);
 }

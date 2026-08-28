@@ -1,6 +1,7 @@
 import { base64Encode } from '../../utils/base64';
 import { generateId } from '../../utils/id';
 import type { ShipmentStatus, TrackingEvent } from '../../types/shipment';
+import { describeErrorBody } from '../httpError';
 import type { ParsedTrackResult } from '../types';
 
 /**
@@ -73,7 +74,7 @@ export async function fetchUpsTrackingRaw(
     },
   });
   if (!response.ok) {
-    throw new Error(`Richiesta tracking UPS fallita (${response.status})`);
+    throw new Error(`Richiesta tracking UPS fallita (${response.status}): ${await describeErrorBody(response)}`);
   }
   return (await response.json()) as RawUpsTrackResponse;
 }

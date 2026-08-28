@@ -1,5 +1,6 @@
 import type { ApiCarrier, ApiProvider } from '../config/carriers';
 import { isProviderConfigured, trackingApiConfig } from '../config/env';
+import { describeErrorBody } from './httpError';
 import { fetchDhlTrackingRaw, parseDhlResponse } from './providers/dhl';
 import { fetchFedexTrackingRaw, parseFedexResponse } from './providers/fedex';
 import { fetchUpsTrackingRaw, parseUpsResponse } from './providers/ups';
@@ -23,7 +24,7 @@ async function fetchViaProxy(provider: ApiProvider, trackingNumber: string): Pro
     body: JSON.stringify({ trackingNumber }),
   });
   if (!response.ok) {
-    throw new Error(`Richiesta tracking fallita (${response.status})`);
+    throw new Error(`Richiesta tracking fallita (${response.status}): ${await describeErrorBody(response)}`);
   }
   return response.json();
 }

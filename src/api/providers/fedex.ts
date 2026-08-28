@@ -1,4 +1,5 @@
 import type { ShipmentStatus, TrackingEvent } from '../../types/shipment';
+import { describeErrorBody } from '../httpError';
 import type { ParsedTrackResult } from '../types';
 
 /**
@@ -69,7 +70,7 @@ export async function fetchFedexTrackingRaw(
     }),
   });
   if (!response.ok) {
-    throw new Error(`Richiesta tracking FedEx fallita (${response.status})`);
+    throw new Error(`Richiesta tracking FedEx fallita (${response.status}): ${await describeErrorBody(response)}`);
   }
   return (await response.json()) as RawFedexTrackResponse;
 }

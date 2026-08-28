@@ -1,6 +1,6 @@
 import { fetchTrackingForShipment } from '../api/trackingClient';
 import { getCarrierById, isApiCarrier } from '../config/carriers';
-import { updateTrackingResult } from '../db/shipmentsRepository';
+import { setShipmentError, updateTrackingResult } from '../db/shipmentsRepository';
 import { sendShipmentNotification } from '../notifications/notificationService';
 import { buildStatusChangeNotification, hasStatusChanged, type StatusSnapshot } from '../notifications/statusDiff';
 import type { Shipment } from '../types/shipment';
@@ -46,7 +46,9 @@ export async function syncShipments(shipments: Shipment[], options?: { notify?: 
     const result = results[i];
 
     if (result.status === 'rejected') {
+      const message = result.reason instanceof Error ? result.reason.message : 'Errore sconosciuto durante l\'aggiornamento.';
       console.warn(`Aggiornamento tracking fallito per ${shipment.trackingNumber}:`, result.reason);
+      await setShipmentError(shipment.id, message);
       failedCount++;
       continue;
     }
