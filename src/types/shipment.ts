@@ -32,10 +32,20 @@ export interface Shipment {
   /** message from the most recent failed sync attempt, if any; cleared on the next successful sync */
   lastError: string | null;
   events: TrackingEvent[];
+  /** epoch milliseconds when the user marked it as delivered; null while still on its way */
+  deliveredAt: number | null;
+  /** expected delivery day entered by the user, as a local 'YYYY-MM-DD' key (see src/utils/dates.ts) */
+  expectedDeliveryDate: string | null;
+  /** free-text notes entered by the user */
+  notes: string | null;
+  /** id of the scheduled local reminder notification for expectedDeliveryDate, if any */
+  reminderId: string | null;
 }
 
 export interface NewShipmentInput {
   trackingNumber: string;
   carrierId: string;
   label?: string;
+  expectedDeliveryDate?: string | null;
+  notes?: string | null;
 }

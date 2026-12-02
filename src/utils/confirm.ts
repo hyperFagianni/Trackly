@@ -28,3 +28,12 @@ export function confirmAction(options: ConfirmOptions, onConfirm: () => void, on
     { text: confirmLabel, style: destructive ? 'destructive' : 'default', onPress: onConfirm },
   ]);
 }
+
+/** Informational alert with a single OK button — falls back to window.alert on web, same reason as confirmAction. */
+export function showAlert(title: string, message?: string) {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined') window.alert(message ? `${title}\n\n${message}` : title);
+    return;
+  }
+  Alert.alert(title, message);
+}

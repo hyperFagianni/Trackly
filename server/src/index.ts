@@ -10,12 +10,18 @@
  * app-side, in one place, so it's identical whether you're using this proxy
  * or calling a carrier directly.
  *
- * This endpoint is intentionally unauthenticated (no login system exists in
- * this hobby project) — it only forwards to three fixed tracking endpoints,
- * not an arbitrary proxy. If you're worried about someone else finding the
- * URL and burning through your free-tier quota (DHL: 250 calls/day), add a
- * shared-secret header check here and the matching EXPO_PUBLIC_ value in the
- * app.
+ * STATELESS BY DESIGN: no database, no KV, no cache, and tracking numbers
+ * are never logged. Each request is forwarded and forgotten — the only copy
+ * of a user's shipments lives on their own phone.
+ *
+ * Abuse protection (the carriers' free-tier quotas are shared by every app
+ * user, e.g. DHL: 250 calls/day):
+ * - APP_KEY (optional secret): when set, requests must carry the same value
+ *   in the `X-Trackly-Key` header (EXPO_PUBLIC_TRACKING_PROXY_KEY in the
+ *   app). It ships inside the app so it isn't a real secret, but it stops
+ *   anyone who simply finds the URL from using it as a free tracking API.
+ * - Tracking numbers are validated before any upstream call, so garbage
+ *   requests never touch the quota.
  */
 
 export interface Env {
@@ -24,6 +30,8 @@ export interface Env {
   FEDEX_CLIENT_ID: string;
   FEDEX_CLIENT_SECRET: string;
   DHL_API_KEY: string;
+  /** Optional shared key — see header comment. */
+  APP_KEY?: string;
 }
 
 interface CachedToken {
@@ -31,18 +39,55 @@ interface CachedToken {
   expiresAt: number;
 }
 
-// Module-scope: persists across requests handled by the same isolate, reset
-// on cold start. Not persistent storage, just avoids re-authenticating on
-// every single request within a warm isolate.
+const UPSTREAM_TIMEOUT_MS = 15_000;
+const TRACKING_NUMBER_PATTERN = /^[A-Z0-9]{5,40}$/;
+
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Trackly-Key',
+  'Access-Control-Max-Age': '86400',
+};
+
+// Module-scope: carrier OAuth tokens only (never user data). Lives as long
+// as the warm isolate and avoids re-authenticating on every request.
 let cachedUpsToken: CachedToken | null = null;
 let cachedFedexToken: CachedToken | null = null;
+
+class BadRequestError extends Error {}
+
+function jsonResponse(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...CORS_HEADERS },
+  });
+}
+
+function upstreamFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, { ...init, signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS) });
+}
+
+async function readTrackingNumber(request: Request): Promise<string> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    throw new BadRequestError('Corpo della richiesta non valido.');
+  }
+  const raw = (body as { trackingNumber?: unknown })?.trackingNumber;
+  const trackingNumber = typeof raw === 'string' ? raw.replace(/[\s-]+/g, '').toUpperCase() : '';
+  if (!TRACKING_NUMBER_PATTERN.test(trackingNumber)) {
+    throw new BadRequestError('Numero di tracking non valido.');
+  }
+  return trackingNumber;
+}
 
 async function getUpsToken(env: Env): Promise<string> {
   if (cachedUpsToken && cachedUpsToken.expiresAt > Date.now() + 30_000) {
     return cachedUpsToken.accessToken;
   }
   const basicAuth = btoa(`${env.UPS_CLIENT_ID}:${env.UPS_CLIENT_SECRET}`);
-  const response = await fetch('https://onlinetools.ups.com/security/v1/oauth/token', {
+  const response = await upstreamFetch('https://onlinetools.ups.com/security/v1/oauth/token', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
@@ -61,7 +106,7 @@ async function getFedexToken(env: Env): Promise<string> {
   if (cachedFedexToken && cachedFedexToken.expiresAt > Date.now() + 30_000) {
     return cachedFedexToken.accessToken;
   }
-  const response = await fetch('https://apis.fedex.com/oauth/token', {
+  const response = await upstreamFetch('https://apis.fedex.com/oauth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: `grant_type=client_credentials&client_id=${encodeURIComponent(env.FEDEX_CLIENT_ID)}&client_secret=${encodeURIComponent(env.FEDEX_CLIENT_SECRET)}`,
@@ -72,20 +117,18 @@ async function getFedexToken(env: Env): Promise<string> {
   return json.access_token;
 }
 
-async function handleUps(request: Request, env: Env): Promise<Response> {
-  const { trackingNumber } = (await request.json()) as { trackingNumber: string };
+async function handleUps(trackingNumber: string, env: Env): Promise<Response> {
   const token = await getUpsToken(env);
-  const upstream = await fetch(
+  const upstream = await upstreamFetch(
     `https://onlinetools.ups.com/api/track/v1/details/${encodeURIComponent(trackingNumber)}?locale=it_IT&returnSignature=false`,
     { headers: { Authorization: `Bearer ${token}`, transId: crypto.randomUUID(), transactionSrc: 'trackly' } },
   );
   return relay(upstream);
 }
 
-async function handleFedex(request: Request, env: Env): Promise<Response> {
-  const { trackingNumber } = (await request.json()) as { trackingNumber: string };
+async function handleFedex(trackingNumber: string, env: Env): Promise<Response> {
   const token = await getFedexToken(env);
-  const upstream = await fetch('https://apis.fedex.com/track/v1/trackingnumbers', {
+  const upstream = await upstreamFetch('https://apis.fedex.com/track/v1/trackingnumbers', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -100,9 +143,8 @@ async function handleFedex(request: Request, env: Env): Promise<Response> {
   return relay(upstream);
 }
 
-async function handleDhl(request: Request, env: Env): Promise<Response> {
-  const { trackingNumber } = (await request.json()) as { trackingNumber: string };
-  const upstream = await fetch(
+async function handleDhl(trackingNumber: string, env: Env): Promise<Response> {
+  const upstream = await upstreamFetch(
     `https://api-eu.dhl.com/track/shipments?trackingNumber=${encodeURIComponent(trackingNumber)}`,
     { headers: { 'DHL-API-Key': env.DHL_API_KEY } },
   );
@@ -113,28 +155,47 @@ async function relay(upstream: Response): Promise<Response> {
   const body = await upstream.text();
   return new Response(body, {
     status: upstream.status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS_HEADERS },
   });
 }
 
+const ROUTES: Record<string, (trackingNumber: string, env: Env) => Promise<Response>> = {
+  '/ups/track': handleUps,
+  '/fedex/track': handleFedex,
+  '/dhl/track': handleDhl,
+};
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method !== 'POST') {
-      return new Response('Not found', { status: 404 });
+    // CORS preflight from the web build (Vercel): the browser sends this
+    // before any POST with a JSON body or custom header.
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
-    const { pathname } = new URL(request.url);
+
+    const handler = ROUTES[new URL(request.url).pathname];
+    if (request.method !== 'POST' || !handler) {
+      return jsonResponse({ error: 'Not found' }, 404);
+    }
+
+    if (env.APP_KEY && request.headers.get('X-Trackly-Key') !== env.APP_KEY) {
+      return jsonResponse({ error: 'Non autorizzato.' }, 401);
+    }
 
     try {
-      if (pathname === '/ups/track') return await handleUps(request, env);
-      if (pathname === '/fedex/track') return await handleFedex(request, env);
-      if (pathname === '/dhl/track') return await handleDhl(request, env);
+      const trackingNumber = await readTrackingNumber(request);
+      return await handler(trackingNumber, env);
     } catch (error) {
-      return new Response(JSON.stringify({ error: (error as Error).message }), {
-        status: 502,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      if (error instanceof BadRequestError) {
+        return jsonResponse({ error: error.message }, 400);
+      }
+      const message =
+        error instanceof Error && error.name === 'TimeoutError'
+          ? 'Il corriere non ha risposto in tempo.'
+          : error instanceof Error
+            ? error.message
+            : 'Errore sconosciuto.';
+      return jsonResponse({ error: message }, 502);
     }
-
-    return new Response('Not found', { status: 404 });
   },
 };

@@ -9,11 +9,15 @@
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.hyperfagianni.trackly"
+      "supportsTablet": false,
+      "bundleIdentifier": "com.hyperfagianni.trackly",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.hyperfagianni.trackly",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#3A94F9",
         "foregroundImage": "./assets/android-icon-foreground.png"

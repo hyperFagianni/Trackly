@@ -34,6 +34,10 @@ export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
       await db.execAsync('PRAGMA journal_mode = WAL;');
       await db.execAsync(SCHEMA);
       await ensureColumn(db, 'last_error', 'TEXT');
+      await ensureColumn(db, 'delivered_at', 'INTEGER');
+      await ensureColumn(db, 'expected_delivery_date', 'TEXT');
+      await ensureColumn(db, 'notes', 'TEXT');
+      await ensureColumn(db, 'reminder_id', 'TEXT');
       return db;
     })();
   }

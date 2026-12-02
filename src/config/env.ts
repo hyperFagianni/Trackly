@@ -25,6 +25,8 @@ const proxyUrl = process.env.EXPO_PUBLIC_TRACKING_PROXY_URL?.trim() || null;
 
 export const trackingApiConfig = {
   proxyUrl,
+  /** Optional: must match the Worker's APP_KEY secret (see server/src/index.ts). */
+  proxyKey: process.env.EXPO_PUBLIC_TRACKING_PROXY_KEY?.trim() || null,
   direct: {
     ups: {
       clientId: process.env.EXPO_PUBLIC_UPS_CLIENT_ID?.trim() || null,

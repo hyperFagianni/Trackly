@@ -19,7 +19,12 @@ export const BACKGROUND_SYNC_TASK = 'trackly-background-sync';
 TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
   try {
     const shipments = await getAllShipments();
-    const trackedShipments = shipments.filter((shipment) => shipment.notificationsEnabled);
+    // Delivered shipments won't change any more: polling them forever only
+    // burns the carriers' free-tier quotas (DHL: 250 calls/day) and the short
+    // iOS background-execution budget. Pull-to-refresh still updates them.
+    const trackedShipments = shipments.filter(
+      (shipment) => shipment.notificationsEnabled && shipment.status !== 'delivered',
+    );
     if (trackedShipments.length === 0) {
       return BackgroundTask.BackgroundTaskResult.Success;
     }

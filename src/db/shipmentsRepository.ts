@@ -15,6 +15,10 @@ interface ShipmentRow {
   last_checked_at: number | null;
   last_error: string | null;
   events_json: string;
+  delivered_at: number | null;
+  expected_delivery_date: string | null;
+  notes: string | null;
+  reminder_id: string | null;
 }
 
 function rowToShipment(row: ShipmentRow): Shipment {
@@ -37,6 +41,10 @@ function rowToShipment(row: ShipmentRow): Shipment {
     lastCheckedAt: row.last_checked_at,
     lastError: row.last_error,
     events,
+    deliveredAt: row.delivered_at ?? null,
+    expectedDeliveryDate: row.expected_delivery_date ?? null,
+    notes: row.notes ?? null,
+    reminderId: row.reminder_id ?? null,
   };
 }
 
@@ -52,11 +60,26 @@ export async function getShipmentById(id: string): Promise<Shipment | null> {
   return row ? rowToShipment(row) : null;
 }
 
+/** Removes spaces/dashes people paste from emails and uppercases, so the same code always matches. */
+export function normalizeTrackingNumber(raw: string): string {
+  return raw.replace(/[\s-]+/g, '').toUpperCase();
+}
+
+export async function findShipmentByTracking(trackingNumber: string, carrierId: string): Promise<Shipment | null> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<ShipmentRow>(
+    'SELECT * FROM shipments WHERE tracking_number = ? AND carrier_id = ?',
+    normalizeTrackingNumber(trackingNumber),
+    carrierId,
+  );
+  return row ? rowToShipment(row) : null;
+}
+
 export async function insertShipment(input: NewShipmentInput): Promise<Shipment> {
   const db = await getDatabase();
   const shipment: Shipment = {
     id: generateId(),
-    trackingNumber: input.trackingNumber.trim(),
+    trackingNumber: normalizeTrackingNumber(input.trackingNumber),
     carrierId: input.carrierId,
     label: input.label?.trim() || undefined,
     createdAt: Date.now(),
@@ -67,11 +90,15 @@ export async function insertShipment(input: NewShipmentInput): Promise<Shipment>
     lastCheckedAt: null,
     lastError: null,
     events: [],
+    deliveredAt: null,
+    expectedDeliveryDate: input.expectedDeliveryDate ?? null,
+    notes: input.notes?.trim() || null,
+    reminderId: null,
   };
   await db.runAsync(
     `INSERT INTO shipments
-      (id, tracking_number, carrier_id, label, created_at, notifications_enabled, status, status_description, last_event_at, last_checked_at, last_error, events_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, tracking_number, carrier_id, label, created_at, notifications_enabled, status, status_description, last_event_at, last_checked_at, last_error, events_json, delivered_at, expected_delivery_date, notes, reminder_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     shipment.id,
     shipment.trackingNumber,
     shipment.carrierId,
@@ -84,8 +111,46 @@ export async function insertShipment(input: NewShipmentInput): Promise<Shipment>
     shipment.lastCheckedAt,
     shipment.lastError,
     JSON.stringify(shipment.events),
+    shipment.deliveredAt,
+    shipment.expectedDeliveryDate,
+    shipment.notes,
+    shipment.reminderId,
   );
   return shipment;
+}
+
+/** Saves the user-editable fields from the edit form. Changing number or carrier resets the live-tracking data, which belonged to the old shipment. */
+export async function updateShipmentDetails(id: string, input: NewShipmentInput): Promise<void> {
+  const db = await getDatabase();
+  const trackingNumber = normalizeTrackingNumber(input.trackingNumber);
+  const current = await getShipmentById(id);
+  const identityChanged =
+    current !== null && (current.trackingNumber !== trackingNumber || current.carrierId !== input.carrierId);
+  await db.runAsync(
+    `UPDATE shipments SET tracking_number = ?, carrier_id = ?, label = ?, expected_delivery_date = ?, notes = ? WHERE id = ?`,
+    trackingNumber,
+    input.carrierId,
+    input.label?.trim() || null,
+    input.expectedDeliveryDate ?? null,
+    input.notes?.trim() || null,
+    id,
+  );
+  if (identityChanged) {
+    await db.runAsync(
+      `UPDATE shipments SET status = 'unknown', status_description = NULL, last_event_at = NULL, last_checked_at = NULL, last_error = NULL, events_json = '[]' WHERE id = ?`,
+      id,
+    );
+  }
+}
+
+export async function setDelivered(id: string, deliveredAt: number | null): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE shipments SET delivered_at = ? WHERE id = ?', deliveredAt, id);
+}
+
+export async function setReminderId(id: string, reminderId: string | null): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync('UPDATE shipments SET reminder_id = ? WHERE id = ?', reminderId, id);
 }
 
 export async function deleteShipment(id: string): Promise<void> {

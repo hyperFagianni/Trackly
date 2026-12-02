@@ -12,7 +12,6 @@ Costruita per restare **gratuita per sempre**: zero aggregatori a quota limitata
 - `expo-background-task` + `expo-task-manager` — controllo periodico dello stato ad app chiusa
 - `expo-blur` + `expo-linear-gradient` — estetica "vetro smerigliato"
 - `react-native-gesture-handler` + `react-native-reanimated` — gesture di swipe sulle card
-- `expo-clipboard` — copia il numero di tracking prima di aprire il sito di un corriere senza API
 - `@expo/vector-icons`, `expo-linking`, `expo-device`, `expo-font`, `expo-constants` — dipendenze di supporto standard dell'ecosistema Expo
 - API dirette di **UPS**, **FedEx** e **DHL** per il tracciamento live (nessun aggregatore terzo)
 - `react-dom` + `react-native-web` — build web (Vercel), stessa base di codice di Android/iOS
@@ -49,7 +48,7 @@ Niente 17TRACK né altri aggregatori multi-corriere: quelli hanno tutti una quot
 
 **Tutti gli altri corrieri comuni in Italia — Poste Italiane, BRT, GLS, SDA, TNT (ormai rete FedEx), Amazon Logistics, InPost, Vinted Go — richiedono un contratto/account business per accedere alla loro API di tracciamento.** Non esiste per loro un'opzione self-service gratuita, verificato direttamente sui rispettivi siti/portali sviluppatore. Integrarli scraping i loro siti sarebbe l'unica alternativa, ma è esattamente ciò che il vincolo "legale" di questo progetto esclude.
 
-**La soluzione adottata:** questi corrieri restano comunque nell'app — puoi aggiungerli, rinominarli, eliminarli, vederli nella home con il loro logo — ma invece di uno stato live, aprendo la spedizione trovi un pulsante che copia il numero di tracking negli appunti e apre la pagina di ricerca spedizioni ufficiale del corriere nel browser. Zero notifiche automatiche per questi (non c'è nulla da confrontare), ma restano organizzati in un unico posto. Vedi `src/config/carriers.ts` (campo `trackingMode: 'api' | 'external'`) e la schermata "i" nell'app per il dettaglio.
+**La soluzione adottata:** questi corrieri restano comunque nell'app — puoi aggiungerli, rinominarli, eliminarli, vederli nella home con il loro logo — ma invece di uno stato live, aprendo la spedizione trovi un pulsante che apre la pagina di ricerca spedizioni ufficiale del corriere nel browser. Zero notifiche automatiche per questi (non c'è nulla da confrontare), ma restano organizzati in un unico posto. Vedi `src/config/carriers.ts` (campo `trackingMode: 'api' | 'external'`) e la schermata "i" nell'app per il dettaglio.
 
 **Nota di trasparenza sulle tre API dirette:** UPS, FedEx e DHL sono state verificate come "self-serve gratis" tramite i loro portali/documentazione pubblica, ma il parsing delle risposte (`src/api/providers/{ups,fedex,dhl}.ts`) è stato scritto sulla base della documentazione pubblica, non testato contro un account reale (non disponibile in questo ambiente di sviluppo). È scritto in modo difensivo (fallback a "stato sconosciuto" invece di eccezioni su campi mancanti/diversi), ma vale la pena verificarlo con le tue credenziali reali e aggiustare le funzioni `mapXStatus`/`parseXResponse` se la forma reale differisce leggermente.
 
@@ -126,6 +125,21 @@ Il vero Liquid Glass di Apple (iOS 26, `expo-glass-effect`) è un'API nativa iOS
 
 C'è un pulsante "i" in alto a sinistra nella home che apre una schermata con la spiegazione completa per l'utente finale: cos'è l'app, come aggiungere una spedizione, cosa significano le gesture di swipe, la differenza tra corrieri "tracking live" e "link al sito", i limiti delle notifiche in background, e l'elenco corrieri aggiornato in automatico da `src/config/carriers.ts`.
 
+## Dati solo sul telefono, nessun backend con stato
+
+- Le spedizioni vivono solo nel database SQLite locale dell'app: disinstallando l'app si perdono. Su Android il backup automatico è disattivato (`android.allowBackup: false`), così una reinstallazione parte da zero.
+- Il proxy in `/server` è **stateless**: niente database, KV o cache, e non registra i numeri di tracking. Inoltra la richiesta al corriere e dimentica.
+- Protezione del proxy: secret opzionale `APP_KEY` (`npx wrangler secret put APP_KEY`) + stesso valore in `EXPO_PUBLIC_TRACKING_PROXY_KEY` nell'app; validazione del numero di tracking prima di chiamare il corriere; CORS per la build web.
+
+## Quante persone l'hanno installata
+
+Nessun SDK di analytics nell'app: i numeri arrivano dagli store, aggregati e anonimi.
+- **iOS:** App Store Connect → App → *Analytics* (download/unità, dispositivi attivi, sessioni, disinstallazioni — le ultime solo per gli utenti che condividono le statistiche con gli sviluppatori).
+- **Android:** Play Console → *Statistiche* (installazioni utente, dispositivi attivi, disinstallazioni).
+- **Web:** non conteggiato (servirebbe aggiungere uno script di analytics alla pagina).
+
+Così l'etichetta privacy dell'App Store resta "Dati non raccolti".
+
 ## Build per test su Google Play
 
 Opzione A — EAS Build (gratuito, ~15 build Android/mese):
@@ -179,7 +193,7 @@ vercel --prod
 - **Parsing risposte UPS/FedEx/DHL non testato live:** scritto da documentazione pubblica, difensivo ma da riverificare con credenziali reali.
 - **DHL: 250 richieste/giorno gratis** (max 1 ogni 5 secondi) — sufficiente per uso personale ma da tenere a mente se aggiungi molte spedizioni DHL.
 - **Blur su Android:** `experimentalBlurMethod` di `expo-blur` è etichettato "experimental" da Expo stesso — può avere impatti di performance su liste lunghe.
-- **Link ai siti dei corrieri "external":** puntano alla pagina di ricerca spedizioni pubblica di ciascun corriere (verificate il 2026-08-17), ma nessuna prefilla il numero di tracking via URL — l'app lo copia negli appunti e tocca a te incollarlo. Amazon Logistics è un'eccezione: non esiste una pagina pubblica per codice, il link porta allo storico ordini e richiede login al tuo account Amazon.
+- **Link ai siti dei corrieri "external":** puntano alla pagina di ricerca spedizioni pubblica di ciascun corriere (verificate il 2026-08-17), ma nessuna prefilla il numero di tracking via URL — in quel caso il numero va inserito a mano nella pagina di ricerca. Amazon Logistics è un'eccezione: non esiste una pagina pubblica per codice, il link porta allo storico ordini e richiede login al tuo account Amazon.
 
 ## Scelte fatte in autonomia (dove il prompt era ambiguo)
 

@@ -8,32 +8,33 @@ Trackly - Spedizioni
 
 ## Descrizione breve (max 80 caratteri)
 ```
-Traccia spedizioni di più corrieri in un'unica app, con notifiche automatiche.
+Tutte le tue spedizioni di ogni corriere in un'unica lista, solo sul telefono.
 ```
 
 ## Descrizione completa (max 4000 caratteri)
 ```
 Trackly raccoglie in un'unica home tutte le tue spedizioni, anche di corrieri diversi, così non devi più aprire un sito o un'app per ognuno.
 
-TRACKING LIVE PER UPS, FEDEX E DHL
-Per questi tre corrieri Trackly mostra lo stato aggiornato in tempo reale e ti avvisa automaticamente quando cambia — pacco spedito, in transito, in consegna, consegnato — senza bisogno di controllare manualmente.
+TUTTI I CORRIERI, ORGANIZZATI NELLO STESSO POSTO
+Poste Italiane, BRT, GLS, SDA, DHL, UPS, FedEx, TNT, InPost, Vinted Go e Amazon Logistics restano organizzati nella tua lista con il loro logo e il nome che scegli: apri la spedizione e Trackly ti porta direttamente alla pagina di tracciamento ufficiale del corriere, con il numero già inserito dove il sito lo permette.
 
-TUTTI GLI ALTRI CORRIERI, ORGANIZZATI NELLO STESSO POSTO
-Poste Italiane, BRT, GLS, SDA, TNT, InPost, Vinted Go e Amazon Logistics restano organizzati nella tua lista con il loro logo: apri la spedizione e Trackly ti porta direttamente alla pagina di tracciamento ufficiale del corriere, con il numero già pronto.
+SAI SEMPRE COSA ARRIVA E QUANDO
+- Indica la data di consegna prevista: le spedizioni in arrivo sono ordinate per data e quelle in ritardo sono evidenziate.
+- La mattina della consegna ricevi un promemoria.
+- Aggiungi note a ogni spedizione (es. codice del locker o del ritiro).
 
 SEMPLICE DA USARE
 - Tocca "+" per aggiungere una spedizione: numero di tracking e corriere, fatto.
-- Scorri una spedizione verso destra per eliminarla.
-- Scorri verso sinistra per attivare o disattivare le notifiche di quella specifica spedizione.
-- Trascina verso il basso per aggiornare subito lo stato.
+- Scorri verso sinistra per segnarla come consegnata: finisce nell'archivio "Consegnate".
+- Scorri verso destra per eliminarla.
+- Tocca una spedizione per aprire la pagina ufficiale del corriere, modificarla o condividerla.
 
 PRIVACY PRIMA DI TUTTO
-Nessun account, nessuna registrazione. Le tue spedizioni restano salvate solo sul tuo telefono — non esiste un server che le raccoglie o le conserva. Nessuna pubblicità, nessun tracciamento del comportamento.
+Nessun account, nessuna registrazione. Le tue spedizioni restano salvate solo sul tuo telefono — l'app non contatta alcun server e se la disinstalli i dati vengono cancellati. Nessuna pubblicità, nessun tracciamento del comportamento.
 
 GRATIS
 Trackly è completamente gratuita, senza acquisti in-app né abbonamenti.
 
-Nota sulle notifiche in background: il sistema operativo decide quando controllare lo stato delle spedizioni ad app chiusa, quindi un aggiornamento può richiedere da qualche minuto a qualche ora — non è istantaneo come una notifica push tradizionale, ma non richiede alcun server esterno.
 ```
 
 ## Categoria

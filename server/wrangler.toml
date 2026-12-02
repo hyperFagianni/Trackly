@@ -8,6 +8,8 @@ compatibility_date = "2026-08-17"
 #   npx wrangler secret put FEDEX_CLIENT_ID
 #   npx wrangler secret put FEDEX_CLIENT_SECRET
 #   npx wrangler secret put DHL_API_KEY
+#   npx wrangler secret put APP_KEY      (optional shared key, same value as
+#                                         EXPO_PUBLIC_TRACKING_PROXY_KEY in the app)
 # You only need to set the secrets for the carriers you actually use — an
 # unconfigured one just fails for that carrier's shipments, the rest still work.
 # Never commit the actual key values anywhere in this repo.

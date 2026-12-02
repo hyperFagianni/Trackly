@@ -6,7 +6,8 @@ import { getCarrierById, isApiCarrier } from '../config/carriers';
 import { colors, radii, spacing, typography } from '../theme/theme';
 import type { Shipment } from '../types/shipment';
 import { confirmAction } from '../utils/confirm';
-import { formatRelativeTime } from '../utils/format';
+import { describeExpectedDelivery, type ExpectedDeliveryTone } from '../utils/dates';
+import { formatDate, formatRelativeTime } from '../utils/format';
 import { CarrierLogo } from './CarrierLogo';
 import { GlassCard } from './GlassCard';
 import { StatusBadge } from './StatusBadge';
@@ -20,16 +21,25 @@ interface ShipmentCardProps {
   shipment: Shipment;
   onPress: () => void;
   onDelete: () => void;
-  onToggleNotifications: () => void;
+  onToggleDelivered: () => void;
 }
 
-export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotifications }: ShipmentCardProps) {
+const TONE_COLORS: Record<ExpectedDeliveryTone, string> = {
+  overdue: colors.danger,
+  today: colors.success,
+  soon: colors.accent,
+  later: colors.textSecondary,
+};
+
+export function ShipmentCard({ shipment, onPress, onDelete, onToggleDelivered }: ShipmentCardProps) {
   const translateX = useSharedValue(0);
   const startX = useSharedValue(0);
   const carrier = getCarrierById(shipment.carrierId);
   const carrierName = carrier?.name ?? shipment.carrierId;
   const live = carrier ? isApiCarrier(carrier) : false;
-  const maxLeftSwipe = live ? MAX_TRANSLATE : 0;
+  const delivered = shipment.deliveredAt !== null;
+  const expected =
+    !delivered && shipment.expectedDeliveryDate ? describeExpectedDelivery(shipment.expectedDeliveryDate) : null;
 
   const close = () => {
     'worklet';
@@ -49,8 +59,8 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
     );
   };
 
-  const handleToggleNotifications = () => {
-    onToggleNotifications();
+  const handleToggleDelivered = () => {
+    onToggleDelivered();
     close();
   };
 
@@ -70,12 +80,12 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
     })
     .onUpdate((event) => {
       const next = startX.value + event.translationX;
-      translateX.value = Math.max(-maxLeftSwipe, Math.min(MAX_TRANSLATE, next));
+      translateX.value = Math.max(-MAX_TRANSLATE, Math.min(MAX_TRANSLATE, next));
     })
     .onEnd(() => {
       if (translateX.value > OPEN_THRESHOLD) {
         translateX.value = withSpring(ACTION_WIDTH, SPRING_CONFIG);
-      } else if (live && translateX.value < -OPEN_THRESHOLD) {
+      } else if (translateX.value < -OPEN_THRESHOLD) {
         translateX.value = withSpring(-ACTION_WIDTH, SPRING_CONFIG);
       } else {
         translateX.value = withSpring(0, SPRING_CONFIG);
@@ -102,17 +112,19 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
         </Pressable>
       </Animated.View>
 
-      {live && (
-        <Animated.View style={[styles.actionRight, rightActionStyle]} pointerEvents="box-none">
-          <Pressable onPress={handleToggleNotifications} style={styles.actionButton} hitSlop={8}>
-            <Ionicons
-              name={shipment.notificationsEnabled ? 'notifications-off' : 'notifications'}
-              size={22}
-              color={colors.white}
-            />
-          </Pressable>
-        </Animated.View>
-      )}
+      <Animated.View
+        style={[styles.actionRight, delivered && styles.actionRightUndo, rightActionStyle]}
+        pointerEvents="box-none"
+      >
+        <Pressable
+          onPress={handleToggleDelivered}
+          style={styles.actionButton}
+          hitSlop={8}
+          accessibilityLabel={delivered ? 'Segna come in arrivo' : 'Segna come consegnata'}
+        >
+          <Ionicons name={delivered ? 'arrow-undo' : 'checkmark-done'} size={22} color={colors.white} />
+        </Pressable>
+      </Animated.View>
 
       <GestureDetector gesture={pan}>
         <Animated.View style={cardStyle}>
@@ -126,7 +138,14 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
                 <Text style={styles.subtitle} numberOfLines={1}>
                   {carrierName} · {shipment.trackingNumber}
                 </Text>
-                {live ? (
+                {delivered ? (
+                  <View style={styles.externalBadge}>
+                    <Ionicons name="checkmark-circle" size={12} color={colors.success} />
+                    <Text style={[styles.externalBadgeText, { color: colors.success }]}>
+                      Consegnata · {formatDate(shipment.deliveredAt!)}
+                    </Text>
+                  </View>
+                ) : live ? (
                   <View style={styles.statusRow}>
                     <StatusBadge status={shipment.status} />
                     {shipment.lastError && (
@@ -138,6 +157,13 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
                       </View>
                     )}
                   </View>
+                ) : expected ? (
+                  <View style={styles.externalBadge}>
+                    <Ionicons name="calendar-outline" size={12} color={TONE_COLORS[expected.tone]} />
+                    <Text style={[styles.externalBadgeText, { color: TONE_COLORS[expected.tone] }]}>
+                      {expected.text}
+                    </Text>
+                  </View>
                 ) : (
                   <View style={styles.externalBadge}>
                     <Ionicons name="open-outline" size={11} color={colors.textSecondary} />
@@ -146,7 +172,7 @@ export function ShipmentCard({ shipment, onPress, onDelete, onToggleNotification
                 )}
               </View>
               <View style={styles.meta}>
-                {live ? (
+                {live && !delivered ? (
                   <>
                     {!shipment.notificationsEnabled && (
                       <Ionicons name="notifications-off-outline" size={15} color={colors.textTertiary} />
@@ -187,11 +213,14 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     width: ACTION_WIDTH,
-    backgroundColor: colors.accent,
+    backgroundColor: colors.success,
     borderTopRightRadius: radii.lg,
     borderBottomRightRadius: radii.lg,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  actionRightUndo: {
+    backgroundColor: colors.neutral,
   },
   actionButton: {
     width: '100%',

@@ -6,7 +6,7 @@ Il modulo "Sicurezza dei dati" va compilato direttamente in Play Console (non è
 **"Questa app raccoglie o condivide nessuno dei tipi di dati richiesti?"** → **Sì, puoi selezionare "Nessun dato raccolto"** per praticamente tutte le categorie, per questo motivo:
 
 - Le spedizioni (numero, corriere, nome, stato) sono salvate **solo nel database locale del telefono** (SQLite) — non arrivano mai a un server dello sviluppatore.
-- Le chiamate alle API di UPS/FedEx/DHL (o al proxy Cloudflare Worker opzionale) inviano solo *numero di tracking + codice corriere* direttamente a quei corrieri (o al proxy che le inoltra senza salvarle) — non è un dato che identifica te come persona, e comunque non transita né si ferma su un server gestito da te come sviluppatore.
+- L'app non contatta alcun server: per vedere lo stato apre nel browser la pagina pubblica del sito del corriere.
 - Nessun SDK di analytics, crash reporting, advertising o attribution è integrato.
 - Nessun account, nessun login, nessun identificativo pubblicitario raccolto.
 
@@ -27,10 +27,9 @@ Il modulo "Sicurezza dei dati" va compilato direttamente in Play Console (non è
 | Attività dell'app | Non raccolta | Nessun analytics/tracciamento dell'uso |
 | Informazioni sul dispositivo o altri ID | Non raccolta | Nessun identificativo pubblicitario o device ID raccolto/inviato a te come sviluppatore |
 
-Se Play Console ti chiede specificamente dei "numeri di tracking spedizione" come dato — non rientrano in nessuna delle categorie standard elencate da Google (non sono dati che identificano una persona); dichiarali eventualmente come "Altri dati" con finalità "Funzionalità dell'app", condivisi con "Terze parti" (i corrieri stessi) solo per fornire il servizio, non per pubblicità o profilazione, senza raccolta/conservazione lato tuo.
 
 ## Sicurezza in transito
-Tutte le chiamate (dirette ai corrieri o tramite il proxy Cloudflare Worker) avvengono su HTTPS → rispondi "Sì" a "I dati sono crittografati in transito".
+L'app non trasmette dati: se Play Console lo chiede, rispondi che non ci sono dati raccolti o condivisi.
 
 ## Richiesta di eliminazione dei dati
 Poiché non c'è alcun dato lato server, puoi rispondere che l'utente può eliminare i propri dati **direttamente nell'app** in qualsiasi momento (elimina la singola spedizione, o disinstalla l'app per rimuovere tutto).

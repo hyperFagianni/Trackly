@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CARRIERS, isApiCarrier } from '../src/config/carriers';
+import { CARRIERS, LIVE_TRACKING_AVAILABLE } from '../src/config/carriers';
 import { STATUS_META } from '../src/config/statusMeta';
 import { GlassCard } from '../src/components/GlassCard';
 import { colors, radii, spacing, typography } from '../src/theme/theme';
@@ -37,7 +37,30 @@ export default function InfoScreen() {
         <Section icon="add-circle-outline" title="Aggiungere una spedizione">
           <P>
             Tocca “+” in alto a destra, inserisci il numero di tracking e scegli il corriere dall'elenco. Puoi
-            anche dare un nome alla spedizione (es. “Scarpe nuove”) per riconoscerla più facilmente.
+            anche dare un nome alla spedizione (es. “Scarpe nuove”), indicare la data di consegna prevista e
+            aggiungere delle note (es. il codice del locker).
+          </P>
+          <P>
+            Per correggere qualcosa apri la spedizione e tocca la matita in alto a destra.
+          </P>
+        </Section>
+
+        <Section icon="calendar-outline" title="Consegna prevista e promemoria">
+          <P>
+            La data di consegna prevista la scegli tu: di solito è scritta nell'email di conferma dell'ordine o
+            sul sito del corriere. La mattina di quel giorno, alle 9:00, ricevi un promemoria.
+          </P>
+          <P>
+            Le spedizioni “In arrivo” sono ordinate per data prevista; quelle con la data già passata sono
+            segnate in rosso come “in ritardo”. Toccando il promemoria si apre direttamente la spedizione.
+          </P>
+        </Section>
+
+        <Section icon="checkmark-done-outline" title="Consegnate">
+          <P>
+            Quando il pacco arriva, segnalo come consegnato: scorri la spedizione verso sinistra oppure aprila
+            e tocca “Consegnata”. Si sposta nella scheda “Consegnate” e il promemoria viene annullato. Puoi
+            sempre riportarla “In arrivo”.
           </P>
         </Section>
 
@@ -47,68 +70,58 @@ export default function InfoScreen() {
             eliminarla (con conferma).
           </P>
           <P>
-            <Text style={styles.bold}>Scorri verso sinistra</Text> per rivelare la campanella e attivare o
-            disattivare le notifiche per quella spedizione — disponibile solo per i corrieri con tracking live
-            (vedi sotto).
+            <Text style={styles.bold}>Scorri verso sinistra</Text> per segnarla come consegnata (o riportarla in
+            arrivo).
           </P>
         </Section>
 
-        <Section icon="git-compare-outline" title="Due tipi di corriere">
+        <Section icon="open-outline" title="Vedere lo stato di una spedizione">
           <P>
-            <Text style={styles.bold}>Tracking live:</Text> UPS, FedEx e DHL offrono un'API di tracciamento
-            gratuita senza bisogno di un contratto business. Per queste spedizioni Trackly mostra lo stato
-            aggiornato e le notifiche automatiche.
+            Tocca una spedizione e poi “Apri il sito”: Trackly apre la pagina di tracciamento ufficiale del
+            corriere, già sulla tua spedizione quando il sito del corriere lo permette.
           </P>
           <P>
-            <Text style={styles.bold}>Link al sito:</Text> gli altri corrieri della lista (tra cui Poste
-            Italiane, BRT, GLS, SDA) non offrono un'API gratuita senza un contratto commerciale col corriere.
-            Per queste spedizioni Trackly le tiene comunque organizzate nella tua lista, ma aprendole troverai un
-            pulsante che copia il numero di tracking e apre la pagina ufficiale del corriere per vedere lo stato
-            — niente stato live né notifiche automatiche in questo caso.
-          </P>
-        </Section>
-
-        <Section icon="flag-outline" title="Stati di una spedizione (tracking live)">
-          {Object.values(STATUS_META).map((meta) => (
-            <View key={meta.label} style={styles.statusRow}>
-              <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
-              <Text style={styles.statusLabel}>{meta.label}</Text>
-            </View>
-          ))}
-        </Section>
-
-        <Section icon="notifications-outline" title="Notifiche">
-          <P>
-            Le notifiche sono generate sul telefono stesso (nessun server esterno che le invia). L'app controlla
-            periodicamente lo stato delle spedizioni con le notifiche attive, anche quando è chiusa.
+            Con “Condividi” puoi mandare corriere, numero e link a chi vuoi tramite le app del telefono.
           </P>
           <P>
-            Il sistema operativo decide quando far partire questo controllo: non è istantaneo, può volerci da
-            qualche minuto a qualche ora. Su iPhone, quando l'app è installata tramite Expo Go, il controllo a
-            app chiusa potrebbe non avvenire affatto — apri l'app o trascina verso il basso nella home per
-            aggiornare subito.
+            I corrieri non offrono a sviluppatori indipendenti un accesso gratuito ai loro dati di
+            tracciamento, quindi Trackly non legge lo stato da solo: lo vedi sempre aggiornato direttamente
+            sul sito ufficiale.
           </P>
         </Section>
 
-        <Section icon="refresh-outline" title="Aggiornare manualmente">
-          <P>
-            Trascina verso il basso nella home, oppure apri una spedizione e trascina verso il basso lì, per
-            forzare subito un controllo dello stato.
-          </P>
-        </Section>
+        {LIVE_TRACKING_AVAILABLE && (
+          <>
+            <Section icon="flag-outline" title="Stati di una spedizione (tracking live)">
+              {Object.values(STATUS_META).map((meta) => (
+                <View key={meta.label} style={styles.statusRow}>
+                  <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
+                  <Text style={styles.statusLabel}>{meta.label}</Text>
+                </View>
+              ))}
+            </Section>
+
+            <Section icon="notifications-outline" title="Notifiche">
+              <P>
+                Per i corrieri con tracking live l'app controlla periodicamente lo stato, anche quando è chiusa,
+                e ti avvisa con una notifica generata sul telefono stesso. Il sistema operativo decide quando
+                far partire il controllo: può volerci da qualche minuto a qualche ora. Trascina verso il basso
+                nella home per aggiornare subito.
+              </P>
+            </Section>
+          </>
+        )}
 
         <Section icon="lock-closed-outline" title="I tuoi dati">
           <P>
-            Le spedizioni che aggiungi restano solo sul tuo dispositivo (nessun account, nessun account cloud
-            associato). Non c'è pubblicità in questa versione dell'app.
+            Le spedizioni che aggiungi (con date e note) restano solo sul tuo dispositivo: nessun account, nessun
+            server, nessuna copia altrove. Anche i promemoria sono generati sul telefono. Se disinstalli l'app
+            vengono cancellate. Non c'è pubblicità e non c'è alcun tracciamento.
           </P>
         </Section>
 
         <Section icon="business-outline" title="Corrieri supportati">
-          <Text style={styles.subheading}>Tracking live</Text>
-          <P>{CARRIERS.filter(isApiCarrier).map((carrier) => carrier.name).join(' · ')}</P>
-          <Text style={[styles.subheading, styles.spaced]}>Link al sito ufficiale</Text>
-          <P>{CARRIERS.filter((carrier) => !isApiCarrier(carrier)).map((carrier) => carrier.name).join(' · ')}</P>
+          <P>{CARRIERS.map((carrier) => carrier.name).join(' · ')}</P>
         </Section>
       </ScrollView>
     </View>

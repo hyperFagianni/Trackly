@@ -9,10 +9,14 @@ import type { ImageSourcePropType } from 'react-native';
  * self-serve tracking API (no business/shipping contract required):
  *
  * - `api`: live status fetched directly from the carrier's own API, drives
- *   automatic notifications. Currently UPS, FedEx and DHL — confirmed via
- *   their public developer portals (developer.ups.com, developer.fedex.com,
- *   developer.dhl.com) to allow individual self-registration without an
- *   existing shipping contract, as of 2026-08-17.
+ *   automatic notifications. Currently NONE: UPS and FedEx require a
+ *   shipping account for production keys, and DHL rejected the API access
+ *   request for an independent developer (2026-12-02). The integration code
+ *   is kept (src/api/providers/, src/sync/, src/background/, /server) so a
+ *   carrier can be re-enabled by setting trackingMode: 'api' + apiProvider
+ *   again and configuring its credentials — everything live-tracking related
+ *   (background task, notification prompts, pull-to-refresh) switches back
+ *   on automatically via LIVE_TRACKING_AVAILABLE.
  * - `external`: no accessible free API exists for this carrier without a
  *   business/contract account (Poste Italiane, BRT, GLS, SDA, Amazon
  *   Logistics, InPost, Vinted Go all confirmed to require one — see
@@ -40,7 +44,7 @@ interface CarrierCommon {
    * for a query param its search form actually reads on load). A few
    * carriers don't support this at all (see `deepLinkSupported`): their
    * search only works via an in-page form POST, so this just returns the
-   * plain search page and the app relies on copy-to-clipboard instead.
+   * plain search page and the user types the number in there.
    */
   buildTrackingUrl: (trackingNumber: string) => string;
   /** False when buildTrackingUrl can only return the plain search page (no working prefill) — see per-carrier comments below. */
@@ -64,8 +68,7 @@ export const CARRIERS: Carrier[] = [
   {
     id: 'ups',
     name: 'UPS',
-    trackingMode: 'api',
-    apiProvider: 'ups',
+    trackingMode: 'external',
     // "tracknum" confirmed as UPS's current public tracking-page parameter.
     buildTrackingUrl: (n) => `https://www.ups.com/track?loc=en_US&tracknum=${encodeURIComponent(n)}&requester=ST/trackdetails`,
     deepLinkSupported: true,
@@ -74,8 +77,7 @@ export const CARRIERS: Carrier[] = [
   {
     id: 'fedex',
     name: 'FedEx',
-    trackingMode: 'api',
-    apiProvider: 'fedex',
+    trackingMode: 'external',
     // Same "trknbr" pattern already confirmed and used below for TNT (FedEx's network).
     buildTrackingUrl: (n) => `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(n)}`,
     deepLinkSupported: true,
@@ -84,8 +86,7 @@ export const CARRIERS: Carrier[] = [
   {
     id: 'dhl',
     name: 'DHL',
-    trackingMode: 'api',
-    apiProvider: 'dhl',
+    trackingMode: 'external',
     // "tracking-id" is DHL's general public tracking-page parameter (also
     // used on their eCommerce tracking sub-page); the it-it "tracciabilita"
     // page confirmed to exist, but this exact param wasn't independently
@@ -119,7 +120,7 @@ export const CARRIERS: Carrier[] = [
     trackingMode: 'external',
     // GLS's search form POSTs (method="post", no query-string reader on
     // load) — no URL can pre-fill it, confirmed by inspecting the page.
-    // Plain search page; the app still copies the number to the clipboard.
+    // Plain search page; the user enters the number there.
     buildTrackingUrl: () => 'https://www.gls-italy.com/it/servizi-per-destinatari/ricerca-spedizione/',
     deepLinkSupported: false,
     logo: require('../../assets/carriers/gls.png'),
@@ -188,3 +189,6 @@ export function getCarrierById(id: string): Carrier | undefined {
 export function isApiCarrier(carrier: Carrier): carrier is ApiCarrier {
   return carrier.trackingMode === 'api';
 }
+
+/** False while no carrier has live tracking: the app then skips notifications, background sync and pull-to-refresh entirely. */
+export const LIVE_TRACKING_AVAILABLE = CARRIERS.some(isApiCarrier);

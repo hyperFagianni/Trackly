@@ -1,6 +1,7 @@
 import { fetchTrackingForShipment } from '../api/trackingClient';
 import { getCarrierById, isApiCarrier } from '../config/carriers';
 import { setShipmentError, updateTrackingResult } from '../db/shipmentsRepository';
+import { emitShipmentsChanged } from '../events/shipmentEvents';
 import { sendShipmentNotification } from '../notifications/notificationService';
 import { buildStatusChangeNotification, hasStatusChanged, type StatusSnapshot } from '../notifications/statusDiff';
 import type { Shipment } from '../types/shipment';
@@ -94,5 +95,6 @@ export async function syncShipments(shipments: Shipment[], options?: { notify?: 
     });
   }
 
+  emitShipmentsChanged();
   return { updated, notifiedCount, failedCount };
 }

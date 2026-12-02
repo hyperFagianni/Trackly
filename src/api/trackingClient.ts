@@ -16,11 +16,40 @@ export class TrackingApiNotConfiguredError extends Error {
   }
 }
 
+/**
+ * Minimum spacing between calls to the same provider. DHL's free tier allows
+ * at most 1 call every 5 seconds — firing several DHL shipments in parallel
+ * (pull-to-refresh, background sync) would get all but the first rejected
+ * with 429. Providers not listed here are called without throttling.
+ */
+const MIN_INTERVAL_MS: Partial<Record<ApiProvider, number>> = { dhl: 5_000 };
+const providerQueues = new Map<ApiProvider, Promise<unknown>>();
+const lastCallAt = new Map<ApiProvider, number>();
+
+function runThrottled<T>(provider: ApiProvider, task: () => Promise<T>): Promise<T> {
+  const interval = MIN_INTERVAL_MS[provider];
+  if (!interval) return task();
+  const previous = providerQueues.get(provider) ?? Promise.resolve();
+  const run = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const wait = (lastCallAt.get(provider) ?? 0) + interval - Date.now();
+      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      lastCallAt.set(provider, Date.now());
+      return task();
+    });
+  providerQueues.set(provider, run);
+  return run;
+}
+
 /** Fetches the raw upstream JSON via the proxy Worker — same shape as calling the carrier directly, so parsing is identical either way. */
 async function fetchViaProxy(provider: ApiProvider, trackingNumber: string): Promise<unknown> {
   const response = await fetch(`${trackingApiConfig.proxyUrl!.replace(/\/$/, '')}/${provider}/track`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(trackingApiConfig.proxyKey ? { 'X-Trackly-Key': trackingApiConfig.proxyKey } : {}),
+    },
     body: JSON.stringify({ trackingNumber }),
   });
   if (!response.ok) {
@@ -37,6 +66,10 @@ export async function fetchTrackingForShipment(
   if (!isProviderConfigured(carrier.apiProvider)) {
     throw new TrackingApiNotConfiguredError(carrier.apiProvider);
   }
+  return runThrottled(carrier.apiProvider, () => fetchAndParse(carrier, trackingNumber));
+}
+
+async function fetchAndParse(carrier: ApiCarrier, trackingNumber: string): Promise<ParsedTrackResult> {
   const useProxy = Boolean(trackingApiConfig.proxyUrl);
 
   switch (carrier.apiProvider) {
