@@ -1,0 +1,356 @@
+=====================================================================
+ TRACKLY - GUIDA: PUBBLICARE L'APP SULL'APP STORE (iOS)
+=====================================================================
+
+Tutto si fa da Windows: la compilazione iOS avviene nel cloud di Expo
+(EAS), quindi NON serve un Mac. Serve solo un iPhone per provare l'app
+e fare gli screenshot.
+
+Tempo totale indicativo: 2-3 ore di lavoro tuo + 1-3 giorni di attesa
+per la revisione Apple.
+
+---------------------------------------------------------------------
+ RIEPILOGO DEI PASSI
+---------------------------------------------------------------------
+ 1. Pubblicare online privacy policy e pagina di supporto
+ 2. Installare EAS e fare login
+ 3. Creare l'app su App Store Connect
+ 4. Compilare l'app (build)
+ 5. Caricarla su App Store Connect (submit)
+ 6. Provarla sul tuo iPhone con TestFlight
+ 7. Compilare la scheda dell'app su App Store Connect
+ 8. Inviare in revisione
+ 9. Pubblicare
+10. Aggiornamenti futuri
+
+
+=====================================================================
+ 1. PRIVACY POLICY E PAGINA DI SUPPORTO ONLINE
+=====================================================================
+
+Perche': Apple richiede obbligatoriamente un URL della privacy policy
+e un URL di supporto. Sono gia' pronti nella cartella /docs del
+progetto, vanno solo messi online con GitHub Pages (gratuito).
+
+1.1 Vai su https://github.com/hyperFagianni/Trackly
+1.2 Settings -> Pages (menu a sinistra)
+1.3 In "Build and deployment":
+      Source: Deploy from a branch
+      Branch: main   Cartella: /docs   -> Save
+1.4 Dopo 1-2 minuti le pagine sono online:
+      Supporto: https://hyperfagianni.github.io/Trackly/
+      Privacy:  https://hyperfagianni.github.io/Trackly/privacy.html
+    Aprile nel browser per verificare che funzionino.
+
+NOTA: GitHub Pages e' gratuito solo per repository PUBBLICI. Se il
+repository e' privato, rendilo pubblico (Settings -> General -> Danger
+Zone -> Change visibility) oppure ospita i due file altrove.
+
+
+=====================================================================
+ 2. INSTALLARE EAS E FARE LOGIN
+=====================================================================
+
+Perche': EAS e' il servizio di Expo che compila l'app iOS nel cloud
+e la carica su Apple.
+
+Nel terminale, dalla cartella del progetto (d:\app\Trackly):
+
+    npm i -g eas-cli
+    eas login
+
+Usa l'account Expo "mattia.nico" (e' quello collegato al progetto in
+app.json, campo "owner").
+
+
+=====================================================================
+ 3. CREARE L'APP SU APP STORE CONNECT
+=====================================================================
+
+Perche': su App Store Connect l'app deve esistere prima di poterci
+caricare una build. Si fa una volta sola.
+
+3.1 REGISTRARE L'IDENTIFICATIVO DELL'APP (Bundle ID)
+    L'identificativo e' gia' scritto nel progetto (app.json):
+        com.hyperfagianni.trackly
+    Va registrato anche sull'account Apple:
+    - Vai su https://developer.apple.com/account
+    - "Certificati, identificatori e profili" -> "Identificatori"
+    - Clicca "+" -> "ID app" -> Continua -> tipo "App" -> Continua
+    - Descrizione: Trackly
+    - ID pacchetto: "Esplicito" e scrivi esattamente
+        com.hyperfagianni.trackly
+    - Capacita': non selezionare nulla di extra (le notifiche locali
+      dei promemoria non richiedono capacita' particolari).
+    - Continua -> Registra.
+    Se risulta gia' registrato, va bene cosi': passa al 3.2.
+
+3.2 CREARE L'APP
+    - Vai su https://appstoreconnect.apple.com -> "App"
+    - Clicca il "+" blu accanto al titolo "App" -> "Nuova app"
+
+3.3 COMPILARE IL MODULO "NUOVA APP"
+    - Piattaforme:        spunta iOS (senza, "Crea" resta grigio)
+    - Nome:               il nome che vedranno sull'App Store
+                          (max 30 caratteri, vedi 3.4)
+    - Lingua primaria:    Italiano
+    - ID pacchetto:       scegli dal menu
+                          com.hyperfagianni.trackly
+                          (se non compare, rifai il 3.1 e ricarica
+                          la pagina)
+    - SKU:                un codice interno a tua scelta, non visibile
+                          agli utenti, es.  trackly-ios-001
+    - Accesso utenti:     Accesso illimitato
+    - Clicca "Crea".
+
+3.4 IL NOME
+    Deve essere UNICO su tutto l'App Store: "Trackly" da solo e'
+    probabilmente gia' preso. Prova in ordine, per esempio:
+        Trackly - Spedizioni
+        Trackly: pacchi e consegne
+    Sotto l'icona sul telefono comparira' comunque "Trackly".
+    Il nome si puo' cambiare in seguito, a ogni nuova versione.
+
+3.5 SEGNARE L'ID DELL'APP (Apple ID numerico)
+    - Nell'app appena creata: "Informazioni app" (menu a sinistra)
+      -> sezione "Informazioni generali" -> "ID Apple"
+      (un numero tipo 6741234567).
+    - Va in eas.json (submit.production.ios.ascAppId: gia' fatto,
+      6842035889), cosi' il
+      caricamento del passo 5 sa gia' su quale app andare e fa meno
+      domande.
+
+3.6 GLI AVVISI NELLA HOME DI APP STORE CONNECT
+    - "Programma delle festivita'": dal 18 al 25 dicembre le
+      revisioni sono piu' lente. Meglio inviare prima o dopo.
+    - "Nuove domande sulle classificazioni per eta'": si compilano al
+      passo 7.3; per Trackly la risposta e' "No" a tutto (l'app non
+      condivide la posizione e non organizza incontri).
+    - Avvisi sulla Cina continentale (AIGC, valutazione sicurezza):
+      non ti riguardano se escludi la Cina dalla distribuzione
+      (passo 7.5: consigliato "solo Italia").
+    - "Messaggistica di fidelizzazione abbonati": non ti riguarda,
+      Trackly non ha abbonamenti.
+
+
+=====================================================================
+ 4. COMPILARE L'APP (BUILD)
+=====================================================================
+
+    eas build -p ios --profile production
+
+La prima volta EAS fa alcune domande. Risposte consigliate:
+
+  - "Do you want to log in to your Apple account?"            -> Yes
+      Inserisci Apple ID e password dell'account sviluppatore,
+      poi il codice di verifica a due fattori.
+  - Scelta del team: quello del tuo account sviluppatore.
+  - "Generate a new Apple Distribution Certificate?"           -> Yes
+  - "Generate a new Apple Provisioning Profile?"               -> Yes
+  - "Would you like to set up Push Notifications?"             -> No
+      Trackly usa solo notifiche LOCALI (i promemoria), che non
+      richiedono le push.
+
+Perche': Apple accetta solo app "firmate" con certificati del tuo
+account. EAS li crea e li conserva per te, cosi' le build successive
+non chiedono piu' nulla.
+
+La build dura circa 15-30 minuti (con il piano gratuito di Expo puo'
+esserci un po' di coda). Il numero di build viene incrementato in
+automatico (eas.json: "autoIncrement": true).
+
+
+=====================================================================
+ 5. CARICARE L'APP SU APP STORE CONNECT (SUBMIT)
+=====================================================================
+
+    eas submit -p ios --latest
+
+  - L'app esiste gia' (passo 3): EAS la trova tramite l'ID pacchetto.
+  - Se chiede di generare una "App Store Connect API Key": rispondi
+    Yes. Viene salvata su EAS e i caricamenti successivi non
+    chiederanno piu' Apple ID e password.
+
+Dopo il caricamento Apple "elabora" la build: 5-30 minuti. Riceverai
+un'email quando e' pronta.
+
+La domanda sulla crittografia (export compliance) NON verra' chiesta:
+e' gia' risolta nel progetto (ITSAppUsesNonExemptEncryption = false).
+
+
+=====================================================================
+ 6. PROVARE L'APP CON TESTFLIGHT
+=====================================================================
+
+Perche': l'app non e' mai stata provata su un iPhone vero. Meglio
+trovare i problemi tu che il revisore Apple.
+
+6.1 Vai su https://appstoreconnect.apple.com -> App -> la tua app
+    -> scheda "TestFlight".
+6.2 In "Test interni" crea un gruppo e aggiungi te stesso (il tuo
+    Apple ID).
+6.3 Sull'iPhone installa l'app "TestFlight" dall'App Store, apri
+    l'email di invito e installa Trackly.
+
+Cosa provare:
+  [ ] Aggiungere una spedizione (anche con un numero inventato)
+  [ ] "Apri il sito" porta alla pagina del corriere
+  [ ] Impostare la consegna prevista a DOMANI: compare la richiesta
+      del permesso notifiche; il giorno dopo alle 9:00 arriva il
+      promemoria; toccandolo si apre la spedizione
+  [ ] Scorrere a sinistra: la spedizione va in "Consegnate"
+  [ ] Scorrere a destra: eliminazione con conferma
+  [ ] Modifica (matita), note, "Condividi"
+  [ ] Schermata info (pulsante "i")
+
+Se qualcosa non va, correggi, rifai i passi 4 e 5 e riprova.
+
+
+=====================================================================
+ 7. SCHEDA DELL'APP SU APP STORE CONNECT
+=====================================================================
+
+Su https://appstoreconnect.apple.com -> App -> Trackly.
+
+7.1 SCREENSHOT (obbligatori)
+    - Scheda "iPhone con Dynamic Island (display medio)": misure
+      accettate 1206 x 2622 o 1179 x 2556 px (verticale).
+      Quelli pronti sono in store/screenshots-ios/app-store/
+      (1206 x 2622), da caricare in ordine 01 -> 04.
+    - Da 3 a 10 screenshot. Consigliati:
+        1. Home "In arrivo" con 3-4 spedizioni e date
+        2. Dettaglio di una spedizione
+        3. Modulo "Nuova spedizione" con la scelta della data
+        4. Scheda "Consegnate"
+    - Fai gli screenshot dall'app installata con TestFlight (tasto
+      laterale + volume su). Se il tuo iPhone non e' un modello "Pro
+      Max"/"Plus", le dimensioni saranno diverse: andranno
+      ridimensionate o inserite in una cornice della misura giusta.
+      Mandameli e li sistemo io.
+    - NON servono screenshot iPad (l'app e' solo per iPhone).
+
+7.2 TESTI (sezione della versione 1.0)
+    - Testo promozionale (facoltativo, max 170 caratteri)
+    - Descrizione: parti da store/listing-it.md
+    - Parole chiave (max 100 caratteri, separate da virgole), es.:
+        spedizioni,pacchi,tracking,corriere,consegna,poste,brt,gls,dhl,amazon
+    - URL di supporto:  https://hyperfagianni.github.io/Trackly/
+    - Copyright:        2026 Mattia Nicolini
+    - Build: seleziona quella caricata al passo 5
+
+7.3 INFORMAZIONI SULL'APP (menu a sinistra "Informazioni app")
+    - Categoria principale: Utility (alternativa: Shopping)
+    - Diritti sui contenuti: l'app non contiene contenuti di terzi
+    - Classificazione eta': rispondi "No/Nessuno" a tutte le domande,
+      comprese le nuove su condivisione della posizione e incontri
+      (nessun contenuto violento, sessuale, gioco d'azzardo, chat,
+      posizione...). Risultato atteso: 4+.
+
+7.4 PRIVACY DELL'APP (menu "Privacy dell'app")
+    - URL privacy policy: https://hyperfagianni.github.io/Trackly/privacy.html
+    - "Raccogli dati da questa app?" -> NO
+      Risultato sulla scheda: "Dati non raccolti".
+    Perche' e' corretto: niente account, niente analytics, nessun
+    server; spedizioni, date e note restano solo sul telefono.
+
+7.5 PREZZI E DISPONIBILITA'
+    - Prezzo: Gratis
+    - Paesi: consigliato "solo Italia" (l'app e' in italiano e i
+      corrieri sono soprattutto italiani). In ogni caso ESCLUDI la
+      Cina continentale, che richiede documenti aggiuntivi (vedi 3.6).
+
+7.6 DIGITAL SERVICES ACT (obbligatorio per vendere nell'UE)
+    App Store Connect ti chiede di dichiarare se sei un "trader"
+    (operatore commerciale).
+    - Se l'app e' gratuita, senza pubblicita' ne' guadagni e non e'
+      un'attivita' commerciale: dichiara "Non sono un trader".
+    - Se dichiari "trader", Apple pubblica sull'App Store il tuo
+      indirizzo, telefono ed email.
+    Se in futuro aggiungi pubblicita' o acquisti, va rivista.
+
+7.7 ACCORDI
+    In "Accordi, imposte e banche" verifica che l'accordo per le app
+    gratuite sia attivo (di solito lo e' gia' con l'iscrizione al
+    Developer Program). Per un'app gratuita NON servono dati bancari.
+
+
+=====================================================================
+ 8. INVIARE IN REVISIONE
+=====================================================================
+
+8.1 Nella pagina della versione, sezione "Informazioni per la
+    revisione dell'app":
+    - Accesso richiesto: NO (l'app non ha login)
+    - Contatto: nome, telefono, email
+    - Note (in inglese, i revisori le leggono cosi'). Testo pronto:
+
+      Trackly is a local-only parcel organizer. No account, no
+      server: shipments are stored only on the device.
+      How to test:
+      1. Tap "+", enter any tracking number (e.g. 00340434161094042557),
+         pick a carrier (e.g. "Poste Italiane"), choose an expected
+         delivery date and add a note. Tap "Aggiungi spedizione".
+      2. Open the shipment: "Apri il sito" opens the carrier's
+         official tracking page; you can edit, share, or mark it as
+         delivered.
+      3. Swipe a shipment left to mark it as delivered (it moves to
+         the "Consegnate" tab); swipe right to delete it.
+      Notifications are local reminders only, scheduled at 9:00 on
+      the expected delivery day.
+
+8.2 Clicca "Aggiungi per la revisione" e poi "Invia per la
+    revisione".
+
+Tempi: di solito 24-48 ore. Lo stato passa da "In attesa di
+revisione" a "In revisione" e poi ad "Approvata" o "Rifiutata".
+
+SE VIENE RIFIUTATA: leggi il messaggio nel "Resolution Center" di App
+Store Connect. Il rischio principale per Trackly e' la regola 4.2
+("funzionalita' minima"). Si puo' rispondere spiegando le funzioni
+(date, promemoria, archivio, note) o aggiungerne altre. Mandami il
+testo del rifiuto e ti aiuto a rispondere.
+
+
+=====================================================================
+ 9. PUBBLICARE
+=====================================================================
+
+Al momento dell'invio (passo 8) puoi scegliere:
+  - Pubblicazione automatica appena approvata, oppure
+  - Pubblicazione manuale: dopo l'approvazione premi tu "Pubblica".
+
+Dopo la pubblicazione l'app compare sull'App Store entro qualche
+ora (fino a 24h).
+
+Quante persone l'hanno scaricata: App Store Connect -> Analytics
+(download, dispositivi attivi, sessioni). Nessun codice necessario.
+
+
+=====================================================================
+ 10. AGGIORNAMENTI FUTURI
+=====================================================================
+
+10.1 In app.json aumenta "version" (es. da "1.0.0" a "1.0.1").
+    Il numero di build si aggiorna da solo.
+10.2 Ripeti:
+      eas build -p ios --profile production
+      eas submit -p ios --latest
+10.3 Su App Store Connect crea la nuova versione ("+" accanto a
+    "App iOS"), scrivi cosa c'e' di nuovo, seleziona la build e
+    invia in revisione (passo 8).
+
+Le spedizioni degli utenti restano sul loro telefono anche dopo gli
+aggiornamenti: si perdono solo disinstallando l'app.
+
+
+=====================================================================
+ PROBLEMI FREQUENTI
+=====================================================================
+- "eas: comando non trovato": chiudi e riapri il terminale dopo
+  "npm i -g eas-cli".
+- Errore "nome non disponibile" al passo 3.4: il nome e' gia' preso,
+  scegline un altro.
+- La build non compare in TestFlight: aspetta l'email di Apple
+  ("has completed processing"), possono servire fino a 30 minuti.
+- Apple chiede il codice a due fattori a ogni build: normale solo la
+  prima volta; dopo, i certificati sono salvati su EAS.
